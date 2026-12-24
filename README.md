@@ -94,6 +94,19 @@ sudo ./install.sh uninstall
 | `./install.sh status` | Shows if the fix is active |
 | `sudo ./install.sh uninstall` | Removes the fix |
 
+## Error messages it looks for
+
+After sleep, `sudo dmesg` may show one or more of these:
+
+```
+not ready 65535ms after resume; giving up
+Unable to change power state from D3cold to D0, device inaccessible
+xtal si not ready
+mac preinit fail, ret: -110
+failed to write DBI register
+driver own failed
+```
+
 ## Read more
 
 | Page | For |
