@@ -8,42 +8,18 @@
 #   sudo ./install.sh uninstall    remove the fix
 set -euo pipefail
 
-SYS="${SYS_ROOT:-/sys}"
-RULE="${RULE_FILE:-/etc/udev/rules.d/99-wifi-suspend-fix.rules}"
-PCI="$SYS/bus/pci/devices"
-ADDR_RE='^[0-9a-f]{4,}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$'
+cd "$(dirname "$(readlink -f "$0")")"
+# shellcheck source=lib/common.sh
+source lib/common.sh
 
 die() { echo "Error: $*" >&2; exit 1; }
 need_root() { [[ $EUID -eq 0 ]] || die "please run with sudo"; }
-
-wifi_cards() {   # PCI class 0x0280xx = wireless card
-  local d
-  for d in "$PCI"/*; do
-    [[ -r "$d/class" && "$(<"$d/class")" == 0x0280* ]] && basename "$d"
-  done
-  return 0
-}
-
-port_of() {      # prints the PCI port above a card, or nothing
-  local p; p=$(basename "$(dirname "$(readlink -f "$PCI/$1")")")
-  [[ "$p" =~ $ADDR_RE ]] && echo "$p"
-  return 0
-}
-
-seen_in_logs() { # did this card fail to wake up in the last 30 days?
-  local lines
-  lines=$(journalctl _TRANSPORT=kernel --since "-30days" --no-pager -o cat 2>/dev/null |
-    grep -E "${1//./\\.}: (not ready [0-9]+ms after resume; giving up|Unable to change power state from D3cold)" || true)
-  [[ -n "$lines" ]]
-}
 
 make_rule() {
   local v d
   v=$(<"$PCI/$1/vendor"); d=$(<"$PCI/$1/device")
   printf 'ACTION=="add", SUBSYSTEM=="pci", KERNEL=="%s", ATTR{vendor}=="%s", ATTR{device}=="%s", ATTR{d3cold_allowed}="0"\n' "$1" "$v" "$d"
 }
-
-rule_devices() { sed -nE 's/.*KERNEL=="([^"]+)".*/\1/p' "$RULE"; }
 
 set_d3cold() {   # value, address
   if [[ -e "$PCI/$2/d3cold_allowed" ]]; then echo "$1" > "$PCI/$2/d3cold_allowed"; fi
@@ -55,19 +31,23 @@ do_install() {
   cards=$(wifi_cards)
   [[ -n "$cards" ]] || die "no PCI Wi-Fi card found. If it vanished after sleep, reboot and try again. USB Wi-Fi is not supported."
 
+  load_kernel_log || true
   for card in $cards; do
-    if seen_in_logs "$card"; then
-      echo "Found this bug in your logs for card $card."
+    port=$(port_of "$card")
+    analyze_card "$card" "$port"
+    if [[ "$EVIDENCE" == strong ]]; then
+      echo "Card $card: found this bug in your logs."
+    elif [[ "$EVIDENCE" == weak ]]; then
+      echo "Card $card: found errors after sleep that fit this bug."
     elif [[ "${1:-}" == --force ]]; then
       echo "Card $card: bug not found in the logs, installing anyway (--force)."
     else
-      echo "Card $card: the logs of the last 30 days don't show this bug, skipping it."
+      echo "Card $card: the logs of the last $LOG_DAYS days don't show this bug, skipping it."
       continue
     fi
-    port=$(port_of "$card")
     devs+=("$card"); [[ -n "$port" ]] && devs+=("$port")
   done
-  [[ ${#devs[@]} -gt 0 ]] || die "nothing installed. Your problem may have another cause. Use --force to try anyway."
+  [[ ${#devs[@]} -gt 0 ]] || die "nothing installed. Run ./check.sh for details, or use --force to try anyway."
 
   mkdir -p "$(dirname "$RULE")"
   tmp=$(mktemp)
@@ -107,7 +87,7 @@ do_status() {
     else echo "Deep sleep reached in the last sleep: yes"; fi
   fi
   if grep -qsx Y "$SYS"/module/rtw89_pci/parameters/disable_{aspm_l1,aspm_l1ss,clkreq}; then
-    echo "Note: rtw89 power saving is turned off (see /etc/modprobe.d). This may drain the battery during sleep. See README."
+    echo "Note: rtw89 power saving is turned off (see /etc/modprobe.d). This may drain the battery during sleep. See docs/battery.md"
   fi
   return 0
 }
