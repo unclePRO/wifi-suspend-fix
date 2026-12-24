@@ -101,7 +101,14 @@ do_status() {
     [[ "$val" == 0 ]] || ok=0
   done
   if [[ $ok -eq 1 ]]; then echo "Status: active"; else echo "Status: installed but NOT active"; fi
-  [[ -r "$f" ]] && echo "Deepest-sleep time in the last sleep: $(( $(<"$f") / 1000000 )) seconds"
+  # Only yes/no: on some laptops this counter seems to wrap around after about 71 minutes.
+  if [[ -r "$f" ]]; then
+    if [[ "$(<"$f")" == 0 ]]; then echo "Deep sleep reached in the last sleep: no (normal if you haven't slept since boot)"
+    else echo "Deep sleep reached in the last sleep: yes"; fi
+  fi
+  if grep -qsx Y "$SYS"/module/rtw89_pci/parameters/disable_{aspm_l1,aspm_l1ss,clkreq}; then
+    echo "Note: rtw89 power saving is turned off (see /etc/modprobe.d). This may drain the battery during sleep. See README."
+  fi
   return 0
 }
 
