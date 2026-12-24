@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 48" role="img" aria-label="Wi-Fi on, laptop asleep, Wi-Fi still on">
+<g fill="none" stroke-width="3" stroke-linecap="round"><path d="M4 24H270M370 24H480M800 24H910M1010 24H1276" stroke="#4a93b3"/><path d="M496 24H596M684 24H784" stroke="#8593a0" stroke-dasharray="1 12"/></g>
+<g fill="none" stroke="#4a93b3" stroke-width="4" stroke-linecap="round"><path d="M312.2 31.2A11 11 0 0 1 327.8 31.2"/><path d="M305.2 24.2A21 21 0 0 1 334.8 24.2"/><path d="M298.1 17.1A31 31 0 0 1 341.9 17.1"/></g><circle cx="320" cy="39" r="4" fill="#4a93b3"/><g fill="none" stroke="#4a93b3" stroke-width="4" stroke-linecap="round"><path d="M952.2 31.2A11 11 0 0 1 967.8 31.2"/><path d="M945.2 24.2A21 21 0 0 1 974.8 24.2"/><path d="M938.1 17.1A31 31 0 0 1 981.9 17.1"/></g><circle cx="960" cy="39" r="4" fill="#4a93b3"/>
+<path d="M640 7a17 17 0 1 0 15 25a14 14 0 0 1-15-25z" fill="#8593a0"/>
+</svg>

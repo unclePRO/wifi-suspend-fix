@@ -1,6 +1,8 @@
-<p align="center">
-  <img src="docs/images/banner.svg" alt="wifi-suspend-fix: keep Wi-Fi and Bluetooth working after your Linux laptop wakes up" width="100%">
-</p>
+<h1 align="center">wifi-suspend-fix</h1>
+
+<p align="center">Keep Wi-Fi and Bluetooth working after your Linux laptop wakes up.</p>
+
+<p align="center"><img src="docs/images/divider.svg" alt="" width="100%"></p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6f8f"></a>
