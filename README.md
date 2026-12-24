@@ -1,107 +1,108 @@
-# wifi-suspend-fix
+<p align="center">
+  <img src="docs/images/banner.svg" alt="wifi-suspend-fix: keep Wi-Fi and Bluetooth working after your Linux laptop wakes up" width="100%">
+</p>
 
-Fixes Wi-Fi (and Bluetooth on the same card) disappearing after suspend on Linux laptops, when the Wi-Fi card fails to wake from **D3cold**.
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f6f8f"></a>
+  <img alt="Works on: Linux with systemd" src="https://img.shields.io/badge/linux-systemd-2f6f8f">
+  <a href="docs/tested-laptops.md"><img alt="Tested on: 1 laptop" src="https://img.shields.io/badge/tested_on-1_laptop-d9822b"></a>
+</p>
 
-It can also fix a **black screen for a few minutes after opening the lid**, if Linux is stuck waiting for the Wi-Fi card.
+Your laptop wakes from sleep, and Wi-Fi and Bluetooth are gone until you reboot. Sometimes the screen also stays black for a few minutes.
 
-> **Status:** tested on one laptop so far. See [Tested on](#tested-on). Reports from other laptops are welcome.
+One cause is that Linux cuts all power to the Wi-Fi card during sleep, and the card can't start again. This tool **checks if that is your problem**, and fixes it with one small rule file.
 
-## Is this your bug?
+> [!NOTE]
+> This doesn't fix every Wi-Fi problem after sleep, so run the check first. It is [tested on one laptop](docs/tested-laptops.md) so far.
 
-After a failed wake-up, or after rebooting from one, run:
+## 1. Check your laptop
 
-```bash
-sudo journalctl _TRANSPORT=kernel --since "-7days" | grep -E 'after resume; giving up|Unable to change power state from D3cold'
-```
-
-If you see a line with your Wi-Fi card's driver, like this one, this tool is for you:
-
-```
-rtw89_8852be 0000:01:00.0: not ready 65535ms after resume; giving up
-```
-
-If you see nothing, your problem probably has another cause.
-
-## Install
-
-Needs a PCI Wi-Fi card, systemd, udev and bash.
+**Download it first**, because you may be offline after waking up:
 
 ```bash
 git clone https://github.com/unclePRO/wifi-suspend-fix.git
 cd wifi-suspend-fix
+```
+
+**Then test it:**
+
+1. Save your work.
+2. Close the lid for about 3 minutes, then open it.
+3. If the screen is black, wait 3 minutes before you press the power button.
+4. **Before you reboot**, run:
+
+```bash
+./check.sh
+```
+
+The check only reads logs and settings. It changes nothing. You get a result like this:
+
+```
+  wifi-suspend-fix check
+
+  ok  Wi-Fi card     Realtek RTL8852BE, driver rtw89_8852be
+  ??  D3cold         allowed, so its power can be cut during sleep
+  ok  Sleep          1 found in the last 30 days
+  !!  Wake-up        card errors after 1 of 1 sleeps
+      rtw89_8852be 0000:01:00.0: not ready 65535ms after resume; giving up
+
+  LIKELY FIXABLE
+  Your card failed to power up again. This is the bug that this fix is made for.
+  Next:  sudo ./install.sh
+```
+
+| Result | What to do |
+|---|---|
+| **LIKELY FIXABLE** | Go to step 2 |
+| **MAYBE FIXABLE** | Follow the "Next" line. It's easy to undo |
+| **CAN'T TELL YET** | Follow the line below the result |
+| **Anything else** | See [all check results](docs/check-results.md) |
+
+## 2. Install the fix
+
+```bash
 sudo ./install.sh
 ```
 
-The installer checks your logs of the last 30 days first. If it doesn't find this bug, it changes nothing. To try anyway:
+This adds one file: `/etc/udev/rules.d/99-wifi-suspend-fix.rules`. It works right away and after every reboot.
+
+## 3. Make sure it works
+
+Sleep and wake the laptop again, then run:
 
 ```bash
-sudo ./install.sh --force
+./check.sh
 ```
 
-Check it, also after a reboot:
+You want **THE FIX IS ACTIVE**, and working Wi-Fi.
 
-```bash
-./install.sh status
-```
-
-## Uninstall
+## Undo it
 
 ```bash
 sudo ./install.sh uninstall
 ```
 
-## How it works
+## Commands
 
-During sleep, Linux can let the laptop cut all power to the Wi-Fi slot. This state is called D3cold. Some cards don't come back from it.
+| Command | What it does |
+|---|---|
+| `./check.sh` | Checks if this fix can help. Changes nothing |
+| `sudo ./install.sh` | Installs the fix, if your logs show the bug |
+| `sudo ./install.sh --force` | Installs it without that proof |
+| `./install.sh status` | Shows if the fix is active |
+| `sudo ./install.sh uninstall` | Removes the fix |
 
-The installer finds your Wi-Fi card and the PCI port above it, and adds one file, `/etc/udev/rules.d/99-wifi-suspend-fix.rules`. It sets `d3cold_allowed` to `0` for those two devices at every boot. No driver is changed, and nothing runs in the background.
+## Read more
 
-## Battery
+| Page | For |
+|---|---|
+| [Check results](docs/check-results.md) | What every result means |
+| [Troubleshooting](docs/troubleshooting.md) | It didn't help, or something looks wrong |
+| [Battery](docs/battery.md) | Battery use during sleep, and old rtw89 settings |
+| [How it works](docs/how-it-works.md) | The bug, the fix and earlier work by others |
+| [Tested laptops](docs/tested-laptops.md) | Where it works, and how to add yours |
 
-On the test laptop, the battery dropped 7% in 11 hours 42 minutes of sleep.
-
-If your battery drains fast during sleep, check for old rtw89 "fixes":
-
-```bash
-grep -r rtw89 /etc/modprobe.d
-```
-
-Options like `disable_aspm_l1=y`, `disable_aspm_l1ss=y` and `disable_clkreq=y` turn off power saving on the card's link. On the test laptop they didn't fix this bug. With them on, the laptop didn't reach deep sleep in the one sleep where this was checked (it was plugged in). With them off, it did (on battery).
-
-## Tested on
-
-| Laptop | Wi-Fi card | System | Sleep mode | Result |
-|---|---|---|---|---|
-| ASUS Vivobook S 16 (S3607CA) | Realtek RTL8852BE (`10ec:b852`) | Fedora 45, kernel 7.3.10 | s2idle | Works: 3 of 3 sleeps, the longest 11 h 42 min |
-
-## What it doesn't fix
-
-- USB Wi-Fi adapters
-- Wi-Fi that also fails without sleeping
-- Wake-up problems with another cause, such as the graphics driver
-
-If the card's PCI address changes, for example after a BIOS update or a hardware change, run `sudo ./install.sh --force` again.
-
-## Report your laptop
-
-Open an issue with your laptop model, distro and whether it worked. To collect logs:
-
-```bash
-bash tools/collect-logs.sh before   # while Wi-Fi works
-# sleep, then wake up, and don't reboot yet
-bash tools/collect-logs.sh after
-```
-
-The reports are saved in `~/wifi-suspend-logs/`. MAC addresses, UUIDs, USB serial numbers and custom hostnames are hidden, but please look through the files before you post them.
-
-## Earlier work
-
-The D3cold workaround was not discovered here. These reports helped:
-
-- [Ubuntu bug 2127051](https://bugs.launchpad.net/ubuntu/+source/linux-hwe-6.14/+bug/2127051): RTL8852BE on an HP laptop
-- [omarchy PR 8090](https://github.com/omacom/omarchy/pull/8090): RTL8852BE on an ASUS TUF F16
-- [rtl8852be-arch-fixes issue 2](https://github.com/Meoclavez/rtl8852be-arch-fixes/issues/2): RTL8852BE-VT on an ASUS Vivobook S14
-- [mt76 issue 143](https://github.com/morrownr/mt76/issues/143): the same trigger on a MediaTek card, and the link between ASPM and deep sleep
+**Did you try it?** Please [report your laptop](docs/tested-laptops.md#add-your-laptop), even if it didn't work.
 
 ## License
 
