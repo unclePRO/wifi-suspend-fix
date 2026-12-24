@@ -106,6 +106,10 @@ sudo ./install.sh uninstall
 
 **Did you try it?** Please [report your laptop](docs/tested-laptops.md#add-your-laptop), even if it didn't work.
 
+## AI use
+
+AI helped write the scripts and docs. The fix was tested on a real laptop, see [tested laptops](docs/tested-laptops.md).
+
 ## License
 
 [MIT](LICENSE)
